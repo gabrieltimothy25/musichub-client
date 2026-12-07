@@ -1,0 +1,13 @@
+.git
+.gitignore
+.next
+node_modules
+Dockerfile
+.dockerignore
+README.md
+coverage
+test-results
+playwright-report
+blob-report
+.env
+.env*.local
