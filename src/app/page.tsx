@@ -1,3 +1,7 @@
+import Link from "next/link";
+
+import { primaryButtonClass } from "~/lib/button-styles";
+
 export default function HomePage() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 px-6 text-center">
@@ -7,6 +11,9 @@ export default function HomePage() {
       <p className="max-w-md text-lg text-neutral-400">
         A shared studio for musicians who record separately.
       </p>
+      <Link href="/studios" className={primaryButtonClass}>
+        Continue as Maya
+      </Link>
     </main>
   );
 }
