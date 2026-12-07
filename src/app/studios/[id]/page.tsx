@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import { AppShell } from "~/components/app-shell";
+import { StudioTracks } from "~/components/studio-tracks";
 import { secondaryButtonClass } from "~/lib/button-styles";
 import { getMusician } from "~/lib/musicians";
 import { useStudioStore } from "~/lib/studio-store";
@@ -70,12 +71,7 @@ export default function StudioPage() {
           >
             Tracks
           </h2>
-          <div className="rounded-2xl border border-dashed border-neutral-800 p-10 text-center">
-            <p className="font-medium">No tracks yet.</p>
-            <p className="mt-1 text-sm text-neutral-400">
-              Add your recorded parts to start building the mix.
-            </p>
-          </div>
+          <StudioTracks studioId={studio.id} />
         </section>
       </div>
     </AppShell>

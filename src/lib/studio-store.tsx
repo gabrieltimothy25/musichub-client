@@ -4,6 +4,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 
 import { maya } from "~/lib/musicians";
 import { type Studio } from "~/lib/studios";
+import { type Track } from "~/lib/tracks";
 
 type NewStudio = {
   title: string;
@@ -12,13 +13,16 @@ type NewStudio = {
 
 type StudioStore = {
   studios: Studio[];
+  tracks: Track[];
   createStudio: (input: NewStudio) => void;
+  addTrack: (track: Track) => void;
 };
 
 const StudioStoreContext = createContext<StudioStore | null>(null);
 
 export function StudioStoreProvider({ children }: { children: ReactNode }) {
   const [studios, setStudios] = useState<Studio[]>([]);
+  const [tracks, setTracks] = useState<Track[]>([]);
 
   const createStudio = (input: NewStudio) => {
     const description = input.description?.trim();
@@ -32,8 +36,14 @@ export function StudioStoreProvider({ children }: { children: ReactNode }) {
     setStudios((current) => [studio, ...current]);
   };
 
+  const addTrack = (track: Track) => {
+    setTracks((current) => [...current, track]);
+  };
+
   return (
-    <StudioStoreContext.Provider value={{ studios, createStudio }}>
+    <StudioStoreContext.Provider
+      value={{ studios, tracks, createStudio, addTrack }}
+    >
       {children}
     </StudioStoreContext.Provider>
   );
