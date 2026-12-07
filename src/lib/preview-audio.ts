@@ -25,6 +25,10 @@ export class PreviewAudioEngine {
   private elements = new Map<string, HTMLAudioElement>();
   private settings = new Map<string, PreviewSettings>();
   private nodes = new Map<string, TrackNode>();
+  private durations = new Map<string, number>();
+  private observedElements = new WeakSet<HTMLAudioElement>();
+
+  onDurationChange?: (durationSeconds: number) => void;
 
   register(
     trackId: string,
@@ -33,39 +37,44 @@ export class PreviewAudioEngine {
   ) {
     this.elements.set(trackId, element);
     this.applySettings(trackId, settings);
+    this.observeDuration(trackId, element);
 
     if (this.context) {
       this.connect(trackId, element);
     }
   }
 
-  unregister(trackId: string) {
-    const node = this.nodes.get(trackId);
-
-    node?.source.disconnect();
-    node?.panner.disconnect();
-
-    this.elements.delete(trackId);
-    this.settings.delete(trackId);
-    this.nodes.delete(trackId);
-  }
-
   updateSettings(trackId: string, settings: PreviewSettings) {
     this.applySettings(trackId, settings);
   }
 
-  getElements() {
-    return [...this.elements.values()];
+  getPositionMs() {
+    const elements = this.getElements();
+
+    if (elements.length === 0) {
+      return 0;
+    }
+
+    return Math.max(...elements.map((element) => element.currentTime)) * 1000;
+  }
+
+  getDurationSeconds() {
+    return Math.max(0, ...this.durations.values());
+  }
+
+  seek(seconds: number) {
+    for (const element of this.elements.values()) {
+      element.currentTime = seconds;
+    }
   }
 
   async play() {
     const context = this.ensureContext();
+    const resume =
+      context.state === "suspended" ? context.resume() : Promise.resolve();
+    const plays = this.getElements().map((element) => element.play());
 
-    if (context.state === "suspended") {
-      await context.resume();
-    }
-
-    await Promise.all(this.getElements().map((element) => element.play()));
+    await Promise.all([resume, ...plays]);
   }
 
   pause() {
@@ -81,6 +90,23 @@ export class PreviewAudioEngine {
     }
   }
 
+  /**
+   * Starts a track that was added after playback began at the transport's
+   * current position, so every available track shares one timeline.
+   */
+  async joinPlaybackAt(seconds: number) {
+    const pausedElements = this.getElements().filter(
+      (element) => element.paused,
+    );
+
+    await Promise.all(
+      pausedElements.map((element) => {
+        element.currentTime = seconds;
+        return element.play();
+      }),
+    );
+  }
+
   async dispose() {
     this.pause();
     this.context?.close().catch(() => undefined);
@@ -88,6 +114,35 @@ export class PreviewAudioEngine {
     this.elements.clear();
     this.settings.clear();
     this.nodes.clear();
+    this.durations.clear();
+    this.observedElements = new WeakSet();
+  }
+
+  private getElements() {
+    return [...this.elements.values()];
+  }
+
+  private observeDuration(trackId: string, element: HTMLAudioElement) {
+    if (this.observedElements.has(element)) {
+      return;
+    }
+
+    this.observedElements.add(element);
+
+    const updateDuration = () => {
+      if (!Number.isFinite(element.duration)) {
+        return;
+      }
+
+      this.durations.set(trackId, element.duration);
+      this.onDurationChange?.(this.getDurationSeconds());
+    };
+
+    element.addEventListener("loadedmetadata", updateDuration);
+
+    if (element.readyState >= element.HAVE_METADATA) {
+      updateDuration();
+    }
   }
 
   private applySettings(trackId: string, settings: PreviewSettings) {

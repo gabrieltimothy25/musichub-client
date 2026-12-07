@@ -27,15 +27,18 @@ pnpm start
 
 ## Run the tests
 
-End-to-end tests use Playwright and start the app themselves.
+Unit tests use Vitest. End-to-end tests use Playwright and start the app
+themselves.
 
 ```bash
 pnpm exec playwright install chromium  # once per machine
-pnpm test
+pnpm test                             # unit + end-to-end
+pnpm test:unit
+pnpm test:e2e
 ```
 
-Set `CI=1` to run them against a production build (`pnpm build` first) with
-retries and single-worker execution, matching CI.
+Set `CI=1` to run the end-to-end tests against a production build
+(`pnpm build` first) with retries and single-worker execution, matching CI.
 
 ## Checks
 
@@ -58,4 +61,5 @@ docker run --rm -p 3000:3000 musichub-client
 e2e/        Playwright tests
 src/app/    Pages and layouts
 src/styles/ Global Tailwind CSS
+src/**/*.test.ts  Vitest unit tests
 ```

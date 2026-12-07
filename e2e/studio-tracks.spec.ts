@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { getInstrumentLabel } from "../src/lib/tracks";
+
 async function openFridayDemo(page: Page) {
   await page.goto("/");
   await page.getByRole("link", { name: "Continue as Maya" }).click();
@@ -81,7 +83,7 @@ test("a simulated upload failure can be retried without duplicating the track", 
 
 async function addTrack(page: Page, instrument: "guitar" | "bass") {
   const tracks = page.getByRole("region", { name: "Tracks" });
-  const label = instrument === "guitar" ? "Guitar" : "Bass";
+  const label = getInstrumentLabel(instrument);
 
   await tracks.getByLabel("Instrument").selectOption(instrument);
   await tracks.getByRole("button", { name: "Add track" }).click();
@@ -287,4 +289,30 @@ test("returning to My Studios stops playback and the tracks survive reopening", 
         .evaluate((audio: HTMLAudioElement) => audio.paused),
     )
     .toBe(true);
+});
+
+test("a playback failure shows an actionable error instead of appearing to play", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () =>
+      Promise.reject(new DOMException("Playback blocked", "NotAllowedError"));
+  });
+
+  await openFridayDemo(page);
+  await addTrack(page, "guitar");
+
+  const tracks = page.getByRole("region", { name: "Tracks" });
+  const play = tracks.getByRole("button", { name: "Play" });
+
+  await play.click();
+
+  await expect(tracks.getByRole("alert")).toContainText(
+    "Playback couldn’t start. Try again.",
+  );
+  await expect(play).toBeEnabled();
+  await expect(tracks.getByRole("button", { name: "Pause" })).toBeDisabled();
+  await expect(tracks.getByTestId("transport-position")).toHaveText(
+    "0:00 / 0:08",
+  );
 });

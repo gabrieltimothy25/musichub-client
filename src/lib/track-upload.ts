@@ -4,7 +4,7 @@ export type TrackUploadRequest = {
   studioId: string;
   instrument: Instrument;
   contributorId: string;
-  fail?: boolean;
+  simulateFailure: boolean;
 };
 
 export type TrackUploadResult =
@@ -22,7 +22,7 @@ export async function simulateTrackUpload(
 ): Promise<TrackUploadResult> {
   await new Promise((resolve) => setTimeout(resolve, simulatedUploadDelayMs));
 
-  if (request.fail) {
+  if (request.simulateFailure) {
     return {
       ok: false,
       message: "Upload failed. No track was added.",
