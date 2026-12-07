@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 
+import { MixExport } from "~/components/mix-export";
 import { TrackRow } from "~/components/track-row";
 import { TrackUploadForm } from "~/components/track-upload-form";
 import { primaryButtonClass, secondaryButtonClass } from "~/lib/button-styles";
+import { maya } from "~/lib/musicians";
 import {
   defaultPreviewSettings,
   type PreviewSettings,
@@ -14,7 +16,7 @@ import { useStudioStore } from "~/lib/studio-store";
 import { useStudioTransport } from "~/lib/use-studio-transport";
 
 export function StudioTracks({ studioId }: { studioId: string }) {
-  const { tracks, addTrack } = useStudioStore();
+  const { tracks, addTrack, deleteTrack } = useStudioStore();
   const studioTracks = tracks.filter((track) => track.studioId === studioId);
   const transport = useStudioTransport(studioTracks);
   const [previewByTrack, setPreviewByTrack] = useState<
@@ -35,6 +37,28 @@ export function StudioTracks({ studioId }: { studioId: string }) {
     }));
   }
 
+  function deleteTrackFromStudio(trackId: string) {
+    setPreviewByTrack((current) => {
+      if (!(trackId in current)) {
+        return current;
+      }
+
+      const next = { ...current };
+
+      delete next[trackId];
+
+      return next;
+    });
+
+    deleteTrack(studioId, trackId);
+  }
+
+  const hasAudibleTrack = studioTracks.some((track) => {
+    const settings = previewFor(track.id);
+
+    return !settings.muted && settings.volume > 0;
+  });
+
   return (
     <div className="space-y-6">
       <TrackUploadForm studioId={studioId} onUploaded={addTrack} />
@@ -47,6 +71,11 @@ export function StudioTracks({ studioId }: { studioId: string }) {
               track={track}
               settings={previewFor(track.id)}
               onSettingsChange={(patch) => updatePreview(track.id, patch)}
+              onDelete={
+                track.contributorId === maya.id
+                  ? () => deleteTrackFromStudio(track.id)
+                  : undefined
+              }
               engine={transport.engine}
             />
           ))}
@@ -107,6 +136,8 @@ export function StudioTracks({ studioId }: { studioId: string }) {
           {formatTime(transport.durationSeconds)}
         </p>
       </div>
+
+      <MixExport hasAudibleTrack={hasAudibleTrack} />
     </div>
   );
 }

@@ -20,7 +20,8 @@ export function useStudioTransport(tracks: Track[]) {
         ),
       )
     : 0;
-  const trackKey = tracks.map((track) => track.id).join("|");
+  const trackIds = tracks.map((track) => track.id);
+  const trackKey = trackIds.join("|");
 
   const [engine] = useState(() => new PreviewAudioEngine());
   const [isPlaying, setIsPlaying] = useState(false);
@@ -28,6 +29,7 @@ export function useStudioTransport(tracks: Track[]) {
   const [error, setError] = useState<string>();
   const [measuredDurationSeconds, setMeasuredDurationSeconds] = useState(0);
   const positionRef = useRef(0);
+  const previousTrackIdsRef = useRef(trackIds);
   const durationSeconds =
     measuredDurationSeconds > 0
       ? measuredDurationSeconds
@@ -74,15 +76,52 @@ export function useStudioTransport(tracks: Track[]) {
   }, [durationSeconds, engine, isPlaying]);
 
   useEffect(() => {
+    if (hasTracks) {
+      return;
+    }
+
+    positionRef.current = 0;
+    setPositionMs(0);
+    setMeasuredDurationSeconds(0);
+    setIsPlaying(false);
+    setError(undefined);
+  }, [hasTracks]);
+
+  useEffect(() => {
+    const currentTrackIds = trackKey === "" ? [] : trackKey.split("|");
+    const previousTrackIds = previousTrackIdsRef.current;
+
+    previousTrackIdsRef.current = currentTrackIds;
+
     if (!isPlaying) {
       return;
     }
 
-    void engine.joinPlaybackAt(positionRef.current / 1000).catch(() => {
-      engine.pause();
-      setIsPlaying(false);
-      setError(playbackFailureMessage);
-    });
+    const addedTrackIds = currentTrackIds.filter(
+      (trackId) => !previousTrackIds.includes(trackId),
+    );
+
+    if (addedTrackIds.length === 0) {
+      return;
+    }
+
+    let cancelled = false;
+
+    void engine
+      .joinPlaybackAt(positionRef.current / 1000, addedTrackIds)
+      .catch(() => {
+        if (cancelled) {
+          return;
+        }
+
+        engine.pause();
+        setIsPlaying(false);
+        setError(playbackFailureMessage);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [engine, isPlaying, trackKey]);
 
   async function play() {
@@ -103,7 +142,7 @@ export function useStudioTransport(tracks: Track[]) {
 
     try {
       await engine.play();
-      setIsPlaying(true);
+      setIsPlaying(engine.hasPlayingElements());
     } catch {
       engine.pause();
       setIsPlaying(false);
