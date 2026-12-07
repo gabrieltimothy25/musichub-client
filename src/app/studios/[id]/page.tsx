@@ -1,0 +1,80 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+
+import { AppShell } from "~/components/app-shell";
+import { maya } from "~/lib/musicians";
+import { useStudioStore } from "~/lib/studio-store";
+
+export default function StudioPage() {
+  const params = useParams<{ id: string }>();
+  const { studios } = useStudioStore();
+  const studio = studios.find((candidate) => candidate.id === params.id);
+
+  if (!studio) {
+    return (
+      <AppShell>
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+          <h1 className="text-3xl font-bold tracking-tight">
+            Studio not found.
+          </h1>
+          <p className="text-sm text-neutral-400">
+            This studio is not in the demo data. Reloading resets the prototype.
+          </p>
+          <Link
+            href="/studios"
+            className="w-fit rounded-full border border-neutral-700 px-5 py-2 text-sm font-medium text-neutral-300 transition hover:border-neutral-500"
+          >
+            Back to My Studios
+          </Link>
+        </div>
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-8">
+        <header className="flex flex-col gap-2">
+          <h1 className="text-3xl font-bold tracking-tight">{studio.title}</h1>
+          {studio.description ? (
+            <p className="max-w-2xl text-neutral-400">{studio.description}</p>
+          ) : null}
+        </header>
+
+        <section aria-labelledby="members-heading" className="space-y-3">
+          <h2
+            id="members-heading"
+            className="text-sm font-semibold tracking-wide text-neutral-500 uppercase"
+          >
+            Members
+          </h2>
+          <ul aria-label="Members" className="flex flex-wrap gap-3">
+            <li className="flex items-center gap-2 rounded-full border border-neutral-800 bg-neutral-900 px-4 py-2 text-sm">
+              <span className="font-medium">{maya.name}</span>
+              <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-xs text-neutral-300">
+                Owner
+              </span>
+            </li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="tracks-heading" className="space-y-3">
+          <h2
+            id="tracks-heading"
+            className="text-sm font-semibold tracking-wide text-neutral-500 uppercase"
+          >
+            Tracks
+          </h2>
+          <div className="rounded-2xl border border-dashed border-neutral-800 p-10 text-center">
+            <p className="font-medium">No tracks yet.</p>
+            <p className="mt-1 text-sm text-neutral-400">
+              Add your recorded parts to start building the mix.
+            </p>
+          </div>
+        </section>
+      </div>
+    </AppShell>
+  );
+}

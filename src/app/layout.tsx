@@ -3,6 +3,8 @@ import { Geist } from "next/font/google";
 
 import "~/styles/globals.css";
 
+import { StudioStoreProvider } from "~/lib/studio-store";
+
 export const metadata: Metadata = {
   title: "MusicHub",
   description: "A shared studio for musicians who record separately.",
@@ -20,7 +22,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${geist.variable}`}>
       <body className="bg-neutral-950 font-sans text-neutral-100 antialiased">
-        {children}
+        <StudioStoreProvider>{children}</StudioStoreProvider>
       </body>
     </html>
   );
