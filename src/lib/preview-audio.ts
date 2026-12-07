@@ -26,7 +26,8 @@ export class PreviewAudioEngine {
   private settings = new Map<string, PreviewSettings>();
   private nodes = new Map<string, TrackNode>();
   private durations = new Map<string, number>();
-  private observedElements = new WeakSet<HTMLAudioElement>();
+  private durationListeners = new Map<string, () => void>();
+  private disposed = false;
 
   onDurationChange?: (durationSeconds: number) => void;
 
@@ -42,6 +43,18 @@ export class PreviewAudioEngine {
     if (this.context) {
       this.connect(trackId, element);
     }
+  }
+
+  /**
+   * Tears a removed track down without touching the tracks that remain.
+   * Safe to call after the track is already gone or the engine is disposed.
+   */
+  unregister(trackId: string) {
+    if (this.disposed) {
+      return;
+    }
+
+    this.teardownTrack(trackId);
   }
 
   updateSettings(trackId: string, settings: PreviewSettings) {
@@ -72,9 +85,25 @@ export class PreviewAudioEngine {
     const context = this.ensureContext();
     const resume =
       context.state === "suspended" ? context.resume() : Promise.resolve();
-    const plays = this.getElements().map((element) => element.play());
+    const plays = [...this.elements].map(async ([trackId, element]) => {
+      try {
+        await element.play();
+      } catch (error) {
+        // A track removed while play() was pending rejects with AbortError.
+        // That is not a playback failure for the tracks that remain.
+        if (this.elements.get(trackId) !== element) {
+          return;
+        }
+
+        throw error;
+      }
+    });
 
     await Promise.all([resume, ...plays]);
+  }
+
+  hasPlayingElements() {
+    return this.getElements().some((element) => !element.paused);
   }
 
   pause() {
@@ -94,28 +123,50 @@ export class PreviewAudioEngine {
    * Starts a track that was added after playback began at the transport's
    * current position, so every available track shares one timeline.
    */
-  async joinPlaybackAt(seconds: number) {
-    const pausedElements = this.getElements().filter(
-      (element) => element.paused,
-    );
+  async joinPlaybackAt(seconds: number, trackIds?: string[]) {
+    const entries = (trackIds ?? [...this.elements.keys()])
+      .map((trackId) => [trackId, this.elements.get(trackId)] as const)
+      .filter(
+        (entry): entry is readonly [string, HTMLAudioElement] =>
+          entry[1]?.paused === true,
+      );
 
     await Promise.all(
-      pausedElements.map((element) => {
+      entries.map(async ([trackId, element]) => {
         element.currentTime = seconds;
-        return element.play();
+
+        try {
+          await element.play();
+        } catch (error) {
+          if (this.elements.get(trackId) !== element) {
+            return;
+          }
+
+          throw error;
+        }
       }),
     );
   }
 
   async dispose() {
-    this.pause();
+    if (this.disposed) {
+      return;
+    }
+
+    this.disposed = true;
+    this.onDurationChange = undefined;
+
+    for (const trackId of [...this.elements.keys()]) {
+      this.teardownTrack(trackId);
+    }
+
     this.context?.close().catch(() => undefined);
     this.context = undefined;
     this.elements.clear();
     this.settings.clear();
     this.nodes.clear();
     this.durations.clear();
-    this.observedElements = new WeakSet();
+    this.durationListeners.clear();
   }
 
   private getElements() {
@@ -123,11 +174,7 @@ export class PreviewAudioEngine {
   }
 
   private observeDuration(trackId: string, element: HTMLAudioElement) {
-    if (this.observedElements.has(element)) {
-      return;
-    }
-
-    this.observedElements.add(element);
+    this.clearDurationListener(trackId);
 
     const updateDuration = () => {
       if (!Number.isFinite(element.duration)) {
@@ -139,10 +186,49 @@ export class PreviewAudioEngine {
     };
 
     element.addEventListener("loadedmetadata", updateDuration);
+    this.durationListeners.set(trackId, () =>
+      element.removeEventListener("loadedmetadata", updateDuration),
+    );
 
     if (element.readyState >= element.HAVE_METADATA) {
       updateDuration();
     }
+  }
+
+  private clearDurationListener(trackId: string) {
+    const removeListener = this.durationListeners.get(trackId);
+
+    if (!removeListener) {
+      return;
+    }
+
+    removeListener();
+    this.durationListeners.delete(trackId);
+  }
+
+  private teardownTrack(trackId: string) {
+    const element = this.elements.get(trackId);
+
+    element?.pause();
+    this.clearDurationListener(trackId);
+
+    const node = this.nodes.get(trackId);
+
+    if (node) {
+      try {
+        node.source.disconnect();
+        node.panner.disconnect();
+      } catch {
+        // The audio context may already be closed.
+      }
+
+      this.nodes.delete(trackId);
+    }
+
+    this.elements.delete(trackId);
+    this.settings.delete(trackId);
+    this.durations.delete(trackId);
+    this.onDurationChange?.(this.getDurationSeconds());
   }
 
   private applySettings(trackId: string, settings: PreviewSettings) {

@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import { expect, test, type Page } from "@playwright/test";
 
 import { getInstrumentLabel } from "../src/lib/tracks";
@@ -289,6 +291,314 @@ test("returning to My Studios stops playback and the tracks survive reopening", 
         .evaluate((audio: HTMLAudioElement) => audio.paused),
     )
     .toBe(true);
+});
+
+test("deleting a playing track silences it and leaves the other track playing", async ({
+  page,
+}) => {
+  await openFridayDemo(page);
+  await addTrack(page, "guitar");
+  await addTrack(page, "bass");
+
+  const tracks = page.getByRole("region", { name: "Tracks" });
+  const guitar = tracks.locator('audio[data-track-instrument="guitar"]');
+  const bass = tracks.locator('audio[data-track-instrument="bass"]');
+  const play = tracks.getByRole("button", { name: "Play" });
+  const pause = tracks.getByRole("button", { name: "Pause" });
+
+  await play.click();
+
+  await expect
+    .poll(() => bass.evaluate((audio: HTMLAudioElement) => audio.paused))
+    .toBe(false);
+  await expect
+    .poll(() => bass.evaluate((audio: HTMLAudioElement) => audio.currentTime))
+    .toBeGreaterThan(0.2);
+
+  const removedGuitar = await guitar.elementHandle();
+  expect(removedGuitar).not.toBeNull();
+
+  const bassTimeBeforeDelete = await bass.evaluate(
+    (audio: HTMLAudioElement) => audio.currentTime,
+  );
+
+  await tracks.getByRole("button", { name: "Delete Guitar track" }).click();
+
+  await expect(
+    tracks.getByRole("listitem", { name: "Guitar track" }),
+  ).toHaveCount(0);
+  await expect(
+    tracks.getByRole("listitem", { name: "Bass track" }),
+  ).toBeVisible();
+
+  await expect
+    .poll(() => removedGuitar?.evaluate((audio: HTMLAudioElement) => audio.paused))
+    .toBe(true);
+  await expect
+    .poll(() => bass.evaluate((audio: HTMLAudioElement) => audio.paused))
+    .toBe(false);
+  await expect
+    .poll(() => bass.evaluate((audio: HTMLAudioElement) => audio.currentTime))
+    .toBeGreaterThan(bassTimeBeforeDelete);
+
+  await expect(play).toBeDisabled();
+  await expect(pause).toBeEnabled();
+
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "My Studios" })
+    .click();
+
+  await expect(page).toHaveURL(/\/studios$/);
+  await page.getByRole("link", { name: /Friday Demo/ }).click();
+
+  const reopened = page.getByRole("region", { name: "Tracks" });
+
+  await expect(reopened.getByRole("listitem")).toHaveCount(1);
+  await expect(
+    reopened.getByRole("listitem", { name: "Bass track" }),
+  ).toBeVisible();
+  await expect(
+    reopened.getByRole("listitem", { name: "Guitar track" }),
+  ).toHaveCount(0);
+  await expect(reopened.getByTestId("transport-position")).toHaveText(
+    "0:00 / 0:08",
+  );
+});
+
+test("deleting the last track resets the transport and a new track starts from zero", async ({
+  page,
+}) => {
+  await openFridayDemo(page);
+  await addTrack(page, "guitar");
+
+  const tracks = page.getByRole("region", { name: "Tracks" });
+  const guitar = tracks.locator('audio[data-track-instrument="guitar"]');
+  const play = tracks.getByRole("button", { name: "Play" });
+  const pause = tracks.getByRole("button", { name: "Pause" });
+  const stop = tracks.getByRole("button", { name: "Stop" });
+  const position = tracks.getByTestId("transport-position");
+
+  await play.click();
+  await expect
+    .poll(() => guitar.evaluate((audio: HTMLAudioElement) => audio.currentTime))
+    .toBeGreaterThan(1.5);
+
+  await tracks.getByRole("button", { name: "Delete Guitar track" }).click();
+
+  await expect(tracks.getByText("No tracks yet.")).toBeVisible();
+  await expect(position).toHaveText("0:00 / 0:00");
+  await expect(play).toBeDisabled();
+  await expect(pause).toBeDisabled();
+  await expect(stop).toBeDisabled();
+
+  await addTrack(page, "bass");
+
+  const bass = tracks.locator('audio[data-track-instrument="bass"]');
+
+  await expect(position).toHaveText("0:00 / 0:08");
+  await expect(play).toBeEnabled();
+
+  await play.click();
+  await expect
+    .poll(() => bass.evaluate((audio: HTMLAudioElement) => audio.paused))
+    .toBe(false);
+
+  const startedAt = await bass.evaluate(
+    (audio: HTMLAudioElement) => audio.currentTime,
+  );
+
+  expect(startedAt).toBeLessThan(1);
+});
+
+test("Maya exports a demo mix and downloads a nonempty MP3", async ({
+  page,
+}) => {
+  await openFridayDemo(page);
+  await addTrack(page, "guitar");
+  await addTrack(page, "bass");
+
+  const tracks = page.getByRole("region", { name: "Tracks" });
+  const exportRegion = page.getByRole("region", { name: "Export mix" });
+  const exportButton = exportRegion.getByRole("button", { name: "Export mix" });
+  const unavailable = exportRegion.getByText(
+    "Export needs at least one unmuted track with volume above zero.",
+  );
+  const downloadLink = exportRegion.getByRole("link", {
+    name: "Download friday-demo-mix.mp3",
+  });
+
+  await expect(exportButton).toBeEnabled();
+  await exportButton.click();
+
+  await expect(exportRegion.getByRole("status")).toHaveText(
+    "Exporting mix…",
+  );
+  await expect(exportButton).toBeDisabled();
+
+  await tracks.getByRole("button", { name: "Mute Guitar" }).click();
+  await tracks.getByRole("button", { name: "Mute Bass" }).click();
+
+  await expect(exportButton).toBeDisabled();
+  await expect(unavailable).toBeVisible();
+
+  await expect(downloadLink).toBeVisible();
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    downloadLink.click(),
+  ]);
+
+  expect(download.suggestedFilename()).toBe("friday-demo-mix.mp3");
+  expect(await download.failure()).toBeNull();
+
+  const downloadPath = await download.path();
+
+  expect(downloadPath).not.toBeNull();
+
+  const contents = await readFile(downloadPath!);
+
+  expect(contents.byteLength).toBeGreaterThan(1000);
+  expect(contents.subarray(0, 3).toString("latin1")).toBe("ID3");
+
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "My Studios" })
+    .click();
+
+  await expect(page).toHaveURL(/\/studios$/);
+  await page.getByRole("link", { name: /Friday Demo/ }).click();
+
+  const reopenedExport = page.getByRole("region", { name: "Export mix" });
+
+  await expect(
+    reopenedExport.getByRole("link", { name: "Download friday-demo-mix.mp3" }),
+  ).toHaveCount(0);
+  await expect(
+    reopenedExport.getByRole("button", { name: "Export mix" }),
+  ).toBeEnabled();
+});
+
+test("a simulated export failure can be retried after unmuting an audible track", async ({
+  page,
+}) => {
+  await openFridayDemo(page);
+  await addTrack(page, "guitar");
+
+  const tracks = page.getByRole("region", { name: "Tracks" });
+  const exportRegion = page.getByRole("region", { name: "Export mix" });
+  const unavailable = exportRegion.getByText(
+    "Export needs at least one unmuted track with volume above zero.",
+  );
+  const retry = exportRegion.getByRole("button", { name: "Retry" });
+
+  await exportRegion.getByLabel("Simulate an export failure").check();
+  await exportRegion.getByRole("button", { name: "Export mix" }).click();
+
+  await expect(exportRegion.getByRole("status")).toHaveText(
+    "Exporting mix…",
+  );
+  await expect(exportRegion.getByRole("alert")).toContainText(
+    "Export failed. Nothing was downloaded.",
+  );
+  await expect(exportRegion.getByRole("link")).toHaveCount(0);
+  await expect(retry).toBeEnabled();
+
+  await tracks.getByRole("button", { name: "Mute Guitar" }).click();
+
+  await expect(unavailable).toBeVisible();
+  await expect(
+    exportRegion.getByRole("button", { name: "Export mix" }),
+  ).toBeDisabled();
+  await expect(retry).toBeDisabled();
+
+  await tracks.getByRole("button", { name: "Unmute Guitar" }).click();
+
+  await expect(retry).toBeEnabled();
+  await retry.click();
+
+  await expect(exportRegion.getByRole("status")).toHaveText(
+    "Exporting mix…",
+  );
+  await expect(
+    exportRegion.getByRole("link", { name: "Download friday-demo-mix.mp3" }),
+  ).toBeVisible();
+
+  await expect(
+    exportRegion.getByLabel("Simulate an export failure"),
+  ).not.toBeChecked();
+  await expect(exportRegion.getByRole("alert")).toHaveCount(0);
+});
+
+test("export availability follows the current volume and mute settings", async ({
+  page,
+}) => {
+  await openFridayDemo(page);
+  await addTrack(page, "guitar");
+
+  const tracks = page.getByRole("region", { name: "Tracks" });
+  const exportRegion = page.getByRole("region", { name: "Export mix" });
+  const exportButton = exportRegion.getByRole("button", { name: "Export mix" });
+  const unavailable = exportRegion.getByText(
+    "Export needs at least one unmuted track with volume above zero.",
+  );
+  const volume = tracks.getByLabel("Guitar volume");
+
+  await expect(exportButton).toBeEnabled();
+
+  await volume.fill("0");
+
+  await expect(exportButton).toBeDisabled();
+  await expect(unavailable).toBeVisible();
+
+  await volume.fill("40");
+
+  await expect(exportButton).toBeEnabled();
+  await expect(unavailable).toHaveCount(0);
+
+  await tracks.getByRole("button", { name: "Mute Guitar" }).click();
+
+  await expect(exportButton).toBeDisabled();
+  await expect(unavailable).toBeVisible();
+
+  await tracks.getByRole("button", { name: "Unmute Guitar" }).click();
+
+  await expect(exportButton).toBeEnabled();
+});
+
+test("deleting the last audible track disables export until another track is audible", async ({
+  page,
+}) => {
+  await openFridayDemo(page);
+  await addTrack(page, "guitar");
+  await addTrack(page, "bass");
+
+  const tracks = page.getByRole("region", { name: "Tracks" });
+  const exportRegion = page.getByRole("region", { name: "Export mix" });
+  const exportButton = exportRegion.getByRole("button", { name: "Export mix" });
+  const unavailable = exportRegion.getByText(
+    "Export needs at least one unmuted track with volume above zero.",
+  );
+
+  await tracks.getByRole("button", { name: "Mute Guitar" }).click();
+
+  await expect(exportButton).toBeEnabled();
+
+  await tracks.getByRole("button", { name: "Delete Bass track" }).click();
+
+  await expect(exportButton).toBeDisabled();
+  await expect(unavailable).toBeVisible();
+
+  await tracks.getByRole("button", { name: "Unmute Guitar" }).click();
+
+  await expect(exportButton).toBeEnabled();
+  await expect(unavailable).toHaveCount(0);
+
+  await tracks.getByRole("button", { name: "Delete Guitar track" }).click();
+
+  await expect(tracks.getByText("No tracks yet.")).toBeVisible();
+  await expect(exportButton).toBeDisabled();
+  await expect(unavailable).toBeVisible();
 });
 
 test("a playback failure shows an actionable error instead of appearing to play", async ({

@@ -15,11 +15,13 @@ export function TrackRow({
   track,
   settings,
   onSettingsChange,
+  onDelete,
   engine,
 }: {
   track: Track;
   settings: PreviewSettings;
   onSettingsChange: (patch: Partial<PreviewSettings>) => void;
+  onDelete?: () => void;
   engine: PreviewAudioEngine;
 }) {
   const sample = getTrackSample(track.instrument);
@@ -37,6 +39,16 @@ export function TrackRow({
             Contributed by {contributor?.name ?? "Unknown musician"}
           </p>
         </div>
+        {onDelete ? (
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={`Delete ${sample.label} track`}
+            className={secondaryButtonClass}
+          >
+            Delete
+          </button>
+        ) : null}
       </div>
 
       <div className="mt-4 grid gap-4 border-t border-neutral-800 pt-4 sm:grid-cols-3">
@@ -123,9 +135,15 @@ function TrackAudio({
   useEffect(() => {
     const element = elementRef.current;
 
-    if (element) {
-      engine.register(trackId, element, settingsRef.current);
+    if (!element) {
+      return;
     }
+
+    engine.register(trackId, element, settingsRef.current);
+
+    return () => {
+      engine.unregister(trackId);
+    };
   }, [engine, trackId]);
 
   useEffect(() => {

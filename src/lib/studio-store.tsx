@@ -16,6 +16,7 @@ type StudioStore = {
   tracks: Track[];
   createStudio: (input: NewStudio) => void;
   addTrack: (track: Track) => void;
+  deleteTrack: (studioId: string, trackId: string) => void;
 };
 
 const StudioStoreContext = createContext<StudioStore | null>(null);
@@ -40,9 +41,22 @@ export function StudioStoreProvider({ children }: { children: ReactNode }) {
     setTracks((current) => [...current, track]);
   };
 
+  const deleteTrack = (studioId: string, trackId: string) => {
+    setTracks((current) =>
+      current.filter(
+        (track) =>
+          !(
+            track.studioId === studioId &&
+            track.id === trackId &&
+            track.contributorId === maya.id
+          ),
+      ),
+    );
+  };
+
   return (
     <StudioStoreContext.Provider
-      value={{ studios, tracks, createStudio, addTrack }}
+      value={{ studios, tracks, createStudio, addTrack, deleteTrack }}
     >
       {children}
     </StudioStoreContext.Provider>
