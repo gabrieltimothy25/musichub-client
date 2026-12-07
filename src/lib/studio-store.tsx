@@ -12,7 +12,7 @@ type NewStudio = {
 
 type StudioStore = {
   studios: Studio[];
-  createStudio: (input: NewStudio) => Studio;
+  createStudio: (input: NewStudio) => void;
 };
 
 const StudioStoreContext = createContext<StudioStore | null>(null);
@@ -30,8 +30,6 @@ export function StudioStoreProvider({ children }: { children: ReactNode }) {
     };
 
     setStudios((current) => [studio, ...current]);
-
-    return studio;
   };
 
   return (

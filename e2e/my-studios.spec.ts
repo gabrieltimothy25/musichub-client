@@ -5,6 +5,13 @@ test("Maya creates a studio and opens it", async ({ page }) => {
   await page.getByRole("link", { name: "Continue as Maya" }).click();
 
   await expect(page).toHaveURL(/\/studios$/);
+  await expect(page.getByRole("link", { name: "MusicHub home" })).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Main" }).getByRole("link", {
+      name: "My Studios",
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("banner").getByText("Maya")).toBeVisible();
   await expect(
     page.getByRole("heading", { level: 1, name: "My Studios" }),
   ).toBeVisible();
@@ -29,7 +36,23 @@ test("Maya creates a studio and opens it", async ({ page }) => {
     page.getByRole("heading", { level: 1, name: "Friday Demo" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("list", { name: "Members" }).getByText("Maya"),
+    page.getByRole("region", { name: "Members" }).getByText("Maya"),
   ).toBeVisible();
   await expect(page.getByText("No tracks yet.")).toBeVisible();
+});
+
+test("a studio description appears on its card", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Continue as Maya" }).click();
+
+  await page.getByRole("button", { name: "New studio" }).click();
+  await page.getByLabel("Song title").fill("Cover Song");
+  await page
+    .getByLabel("Description")
+    .fill("A laid-back take recorded at home.");
+  await page.getByRole("button", { name: "Create studio" }).click();
+
+  await expect(
+    page.getByText("A laid-back take recorded at home."),
+  ).toBeVisible();
 });

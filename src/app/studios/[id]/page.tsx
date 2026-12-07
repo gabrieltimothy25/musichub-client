@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import { AppShell } from "~/components/app-shell";
-import { maya } from "~/lib/musicians";
+import { secondaryButtonClass } from "~/lib/button-styles";
+import { getMusician } from "~/lib/musicians";
 import { useStudioStore } from "~/lib/studio-store";
 
 export default function StudioPage() {
@@ -20,18 +21,18 @@ export default function StudioPage() {
             Studio not found.
           </h1>
           <p className="text-sm text-neutral-400">
-            This studio is not in the demo data. Reloading resets the prototype.
+            This studio isn’t in the current demo session. Studios reset when
+            the page reloads.
           </p>
-          <Link
-            href="/studios"
-            className="w-fit rounded-full border border-neutral-700 px-5 py-2 text-sm font-medium text-neutral-300 transition hover:border-neutral-500"
-          >
+          <Link href="/studios" className={`w-fit ${secondaryButtonClass}`}>
             Back to My Studios
           </Link>
         </div>
       </AppShell>
     );
   }
+
+  const owner = getMusician(studio.ownerId);
 
   return (
     <AppShell>
@@ -50,9 +51,11 @@ export default function StudioPage() {
           >
             Members
           </h2>
-          <ul aria-label="Members" className="flex flex-wrap gap-3">
+          <ul className="flex flex-wrap gap-3">
             <li className="flex items-center gap-2 rounded-full border border-neutral-800 bg-neutral-900 px-4 py-2 text-sm">
-              <span className="font-medium">{maya.name}</span>
+              <span className="font-medium">
+                {owner?.name ?? "Unknown musician"}
+              </span>
               <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-xs text-neutral-300">
                 Owner
               </span>

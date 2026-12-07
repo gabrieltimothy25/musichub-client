@@ -12,10 +12,12 @@ export type Studio = {
  * The same title always produces the same gradient.
  */
 export function studioCoverStyle(title: string): CSSProperties {
-  const seed = [...title].reduce(
-    (hash, character) => (hash * 31 + (character.codePointAt(0) ?? 0)) % 360,
-    7,
-  );
+  let seed = 7;
+
+  for (const character of title) {
+    seed = (seed * 31 + (character.codePointAt(0) ?? 0)) % 360;
+  }
+
   const startHue = seed;
   const endHue = (seed + 95) % 360;
 

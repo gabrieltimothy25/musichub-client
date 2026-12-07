@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 
 import { AppShell } from "~/components/app-shell";
 import { StudioCard } from "~/components/studio-card";
+import { primaryButtonClass, secondaryButtonClass } from "~/lib/button-styles";
 import { useStudioStore } from "~/lib/studio-store";
 
 export default function MyStudiosPage() {
@@ -50,7 +51,7 @@ export default function MyStudiosPage() {
             <button
               type="button"
               onClick={() => setIsCreating(true)}
-              className="rounded-full bg-neutral-100 px-5 py-2 text-sm font-semibold text-neutral-950 transition hover:bg-white"
+              className={primaryButtonClass}
             >
               New studio
             </button>
@@ -73,7 +74,10 @@ export default function MyStudiosPage() {
                 name="title"
                 required
                 value={title}
-                onChange={(event) => setTitle(event.target.value)}
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                  setError(undefined);
+                }}
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? "song-title-error" : undefined}
                 className="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-neutral-400"
@@ -104,16 +108,13 @@ export default function MyStudiosPage() {
             </div>
 
             <div className="flex gap-3">
-              <button
-                type="submit"
-                className="rounded-full bg-neutral-100 px-5 py-2 text-sm font-semibold text-neutral-950 transition hover:bg-white"
-              >
+              <button type="submit" className={primaryButtonClass}>
                 Create studio
               </button>
               <button
                 type="button"
                 onClick={cancelCreate}
-                className="rounded-full border border-neutral-700 px-5 py-2 text-sm font-medium text-neutral-300 transition hover:border-neutral-500"
+                className={secondaryButtonClass}
               >
                 Cancel
               </button>
