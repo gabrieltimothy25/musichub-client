@@ -1,4 +1,4 @@
-import { isStudioOwnedBy, type Studio } from "~/lib/studios";
+import { isStudioMember, isStudioOwnedBy, type Studio } from "~/lib/studios";
 
 export type Invitation = {
   id: string;
@@ -6,9 +6,12 @@ export type Invitation = {
   recipientId: string;
 };
 
-export type InviteResult =
+export type SendInvitationResult =
   | { ok: true; invitation: Invitation }
   | { ok: false; reason: "already-pending" };
+
+export type InvitationResponse =
+  { ok: true; invitation: Invitation } | { ok: false; reason: "not-pending" };
 
 export function hasPendingInvitation(
   invitations: Invitation[],
@@ -22,6 +25,34 @@ export function hasPendingInvitation(
   );
 }
 
+export function pendingInvitationsFor(
+  invitations: Invitation[],
+  recipientId: string,
+) {
+  return invitations.filter(
+    (invitation) => invitation.recipientId === recipientId,
+  );
+}
+
+/**
+ * Finds the invitation a musician is allowed to answer. Only the intended
+ * recipient can respond, and only while the invitation is still pending.
+ */
+export function respondToInvitation(
+  invitations: Invitation[],
+  invitationId: string,
+  recipientId: string,
+): InvitationResponse {
+  const invitation = invitations.find(
+    (candidate) =>
+      candidate.id === invitationId && candidate.recipientId === recipientId,
+  );
+
+  return invitation
+    ? { ok: true, invitation }
+    : { ok: false, reason: "not-pending" };
+}
+
 /**
  * Creates the pending invitation for a studio and recipient, unless one is
  * already pending for that pairing.
@@ -30,9 +61,13 @@ export function addPendingInvitation(
   invitations: Invitation[],
   invitation: Omit<Invitation, "id">,
   id: string,
-): InviteResult {
+): SendInvitationResult {
   if (
-    hasPendingInvitation(invitations, invitation.studioId, invitation.recipientId)
+    hasPendingInvitation(
+      invitations,
+      invitation.studioId,
+      invitation.recipientId,
+    )
   ) {
     return { ok: false, reason: "already-pending" };
   }
@@ -42,14 +77,18 @@ export function addPendingInvitation(
 
 /**
  * Splits the studios an owner can invite from into those already pending for
- * the recipient and those still eligible.
+ * the recipient and those still eligible. Studios the recipient already
+ * joined are offered by neither.
  */
 export function ownedStudiosForInvitation(
   studios: Studio[],
   invitations: Invitation[],
   { ownerId, recipientId }: { ownerId: string; recipientId: string },
 ) {
-  const owned = studios.filter((studio) => isStudioOwnedBy(studio, ownerId));
+  const owned = studios.filter(
+    (studio) =>
+      isStudioOwnedBy(studio, ownerId) && !isStudioMember(studio, recipientId),
+  );
 
   return {
     pending: owned.filter((studio) =>

@@ -55,7 +55,7 @@ export function StudioTracks({
       return next;
     });
 
-    deleteTrack(studioId, trackId, musicianId);
+    deleteTrack(studioId, trackId);
   }
 
   const hasAudibleTrack = studioTracks.some((track) => {

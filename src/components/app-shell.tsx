@@ -30,6 +30,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {[
             { href: "/studios", label: "My Studios" },
             { href: "/musicians", label: "Musician directory" },
+            { href: "/notifications", label: "Notifications" },
           ].map((item) => (
             <Link
               key={item.href}

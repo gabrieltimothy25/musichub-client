@@ -3,15 +3,12 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
-import {
-  primaryButtonClass,
-  secondaryButtonClass,
-} from "~/lib/button-styles";
+import { primaryButtonClass, secondaryButtonClass } from "~/lib/button-styles";
 import { fieldClass } from "~/lib/field-styles";
 import { ownedStudiosForInvitation } from "~/lib/invitations";
 import { type Musician } from "~/lib/musicians";
 import { useStudioStore } from "~/lib/studio-store";
-import { type Studio } from "~/lib/studios";
+import { isStudioOwnedBy, type Studio } from "~/lib/studios";
 
 export function InviteMusician({ musician }: { musician: Musician }) {
   const { activeMusician, studios, invitations, inviteMusician } =
@@ -24,18 +21,31 @@ export function InviteMusician({ musician }: { musician: Musician }) {
     return null;
   }
 
-  const { pending, invitable } = ownedStudiosForInvitation(studios, invitations, {
-    ownerId: activeMusician.id,
-    recipientId: musician.id,
-  });
+  const { pending, invitable } = ownedStudiosForInvitation(
+    studios,
+    invitations,
+    {
+      ownerId: activeMusician.id,
+      recipientId: musician.id,
+    },
+  );
+  const hasOwnedStudios = studios.some((studio) =>
+    isStudioOwnedBy(studio, activeMusician.id),
+  );
 
   if (invitable.length === 0 && pending.length === 0) {
     return (
       <div className="flex flex-col items-start gap-3 text-sm text-neutral-400">
-        <p>Create a studio before inviting {musician.name}.</p>
-        <Link href="/studios" className={secondaryButtonClass}>
-          Go to My Studios
-        </Link>
+        {hasOwnedStudios ? (
+          <p>{musician.name} has already joined every studio you own.</p>
+        ) : (
+          <>
+            <p>Create a studio before inviting {musician.name}.</p>
+            <Link href="/studios" className={secondaryButtonClass}>
+              Go to My Studios
+            </Link>
+          </>
+        )}
       </div>
     );
   }
