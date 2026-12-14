@@ -7,6 +7,10 @@ export type Studio = {
   ownerId: string;
 };
 
+export function isStudioOwnedBy(studio: Studio, musicianId: string) {
+  return studio.ownerId === musicianId;
+}
+
 /**
  * Gives every studio a stable abstract cover without an image upload flow.
  * The same title always produces the same gradient.

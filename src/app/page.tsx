@@ -1,6 +1,4 @@
-import Link from "next/link";
-
-import { primaryButtonClass } from "~/lib/button-styles";
+import { MusicianChoices } from "~/components/musician-choices";
 
 export default function HomePage() {
   return (
@@ -11,9 +9,7 @@ export default function HomePage() {
       <p className="max-w-md text-lg text-neutral-400">
         A shared studio for musicians who record separately.
       </p>
-      <Link href="/studios" className={primaryButtonClass}>
-        Continue as Maya
-      </Link>
+      <MusicianChoices />
     </main>
   );
 }

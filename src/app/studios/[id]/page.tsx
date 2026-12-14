@@ -1,18 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 
 import { AppShell } from "~/components/app-shell";
+import { ChooseMusician } from "~/components/musician-choices";
 import { StudioTracks } from "~/components/studio-tracks";
 import { secondaryButtonClass } from "~/lib/button-styles";
 import { getMusician } from "~/lib/musicians";
 import { useStudioStore } from "~/lib/studio-store";
+import { isStudioOwnedBy } from "~/lib/studios";
 
 export default function StudioPage() {
   const params = useParams<{ id: string }>();
-  const { studios } = useStudioStore();
-  const studio = studios.find((candidate) => candidate.id === params.id);
+  const pathname = usePathname();
+  const { activeMusician, studios } = useStudioStore();
+
+  if (!activeMusician) {
+    return (
+      <AppShell>
+        <ChooseMusician
+          message="Choose who is using MusicHub before opening this studio."
+          href={pathname}
+        />
+      </AppShell>
+    );
+  }
+
+  const studio = studios.find(
+    (candidate) =>
+      candidate.id === params.id &&
+      isStudioOwnedBy(candidate, activeMusician.id),
+  );
 
   if (!studio) {
     return (
@@ -22,8 +41,9 @@ export default function StudioPage() {
             Studio not found.
           </h1>
           <p className="text-sm text-neutral-400">
-            This studio isn’t in the current demo session. Studios reset when
-            the page reloads.
+            This studio isn’t available to the active musician. It may not
+            exist, or it may belong to someone else. Studios reset when the
+            page reloads.
           </p>
           <Link href="/studios" className={`w-fit ${secondaryButtonClass}`}>
             Back to My Studios
@@ -71,7 +91,7 @@ export default function StudioPage() {
           >
             Tracks
           </h2>
-          <StudioTracks studioId={studio.id} />
+          <StudioTracks studioId={studio.id} musicianId={activeMusician.id} />
         </section>
       </div>
     </AppShell>

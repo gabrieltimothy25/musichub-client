@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 
-import { maya } from "~/lib/musicians";
+import { type Musician } from "~/lib/musicians";
 import { type Studio } from "~/lib/studios";
 import { type Track } from "~/lib/tracks";
 
@@ -12,26 +12,42 @@ type NewStudio = {
 };
 
 type StudioStore = {
+  activeMusician?: Musician;
   studios: Studio[];
   tracks: Track[];
-  createStudio: (input: NewStudio) => void;
+  chooseMusician: (musician: Musician) => void;
+  clearActiveMusician: () => void;
+  createStudio: (input: NewStudio, ownerId: string) => void;
   addTrack: (track: Track) => void;
-  deleteTrack: (studioId: string, trackId: string) => void;
+  deleteTrack: (
+    studioId: string,
+    trackId: string,
+    contributorId: string,
+  ) => void;
 };
 
 const StudioStoreContext = createContext<StudioStore | null>(null);
 
 export function StudioStoreProvider({ children }: { children: ReactNode }) {
+  const [activeMusician, setActiveMusician] = useState<Musician>();
   const [studios, setStudios] = useState<Studio[]>([]);
   const [tracks, setTracks] = useState<Track[]>([]);
 
-  const createStudio = (input: NewStudio) => {
+  const chooseMusician = (musician: Musician) => {
+    setActiveMusician(musician);
+  };
+
+  const clearActiveMusician = () => {
+    setActiveMusician(undefined);
+  };
+
+  const createStudio = (input: NewStudio, ownerId: string) => {
     const description = input.description?.trim();
     const studio: Studio = {
       id: crypto.randomUUID(),
       title: input.title.trim(),
       description: description === "" ? undefined : description,
-      ownerId: maya.id,
+      ownerId,
     };
 
     setStudios((current) => [studio, ...current]);
@@ -41,14 +57,18 @@ export function StudioStoreProvider({ children }: { children: ReactNode }) {
     setTracks((current) => [...current, track]);
   };
 
-  const deleteTrack = (studioId: string, trackId: string) => {
+  const deleteTrack = (
+    studioId: string,
+    trackId: string,
+    contributorId: string,
+  ) => {
     setTracks((current) =>
       current.filter(
         (track) =>
           !(
             track.studioId === studioId &&
             track.id === trackId &&
-            track.contributorId === maya.id
+            track.contributorId === contributorId
           ),
       ),
     );
@@ -56,7 +76,16 @@ export function StudioStoreProvider({ children }: { children: ReactNode }) {
 
   return (
     <StudioStoreContext.Provider
-      value={{ studios, tracks, createStudio, addTrack, deleteTrack }}
+      value={{
+        activeMusician,
+        studios,
+        tracks,
+        chooseMusician,
+        clearActiveMusician,
+        createStudio,
+        addTrack,
+        deleteTrack,
+      }}
     >
       {children}
     </StudioStoreContext.Provider>

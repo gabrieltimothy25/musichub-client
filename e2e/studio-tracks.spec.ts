@@ -83,6 +83,152 @@ test("a simulated upload failure can be retried without duplicating the track", 
   await expect(tracks.getByRole("alert")).toHaveCount(0);
 });
 
+async function enterAs(page: Page, musician: "Maya" | "Sam") {
+  await page.goto("/");
+  await page.getByRole("link", { name: `Continue as ${musician}` }).click();
+}
+
+async function createAndOpenStudio(page: Page, title: string) {
+  await page.getByRole("button", { name: "New studio" }).click();
+  await page.getByLabel("Song title").fill(title);
+  await page.getByRole("button", { name: "Create studio" }).click();
+  await page.getByRole("link", { name: new RegExp(title) }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: title }),
+  ).toBeVisible();
+}
+
+test("Sam's contribution survives a musician switch with a fresh preview", async ({
+  page,
+}) => {
+  await enterAs(page, "Sam");
+  await createAndOpenStudio(page, "Sam Session");
+
+  const tracks = page.getByRole("region", { name: "Tracks" });
+
+  await tracks.getByLabel("Instrument").selectOption("bass");
+  await tracks.getByRole("button", { name: "Add track" }).click();
+
+  const bassTrack = tracks.getByRole("listitem", { name: "Bass track" });
+
+  await expect(bassTrack).toBeVisible();
+  await expect(bassTrack).toContainText("Sam");
+  await expect(
+    bassTrack.getByRole("button", { name: "Delete Bass track" }),
+  ).toBeVisible();
+
+  const bassAudio = tracks.locator('audio[data-track-instrument="bass"]');
+
+  await tracks.getByRole("button", { name: "Play" }).click();
+
+  await expect
+    .poll(() => bassAudio.evaluate((audio: HTMLAudioElement) => audio.paused))
+    .toBe(false);
+
+  const playingBass = await bassAudio.elementHandle();
+
+  expect(playingBass).not.toBeNull();
+
+  const exportRegion = page.getByRole("region", { name: "Export mix" });
+
+  await tracks.getByLabel("Bass volume").fill("35");
+  await tracks.getByLabel("Bass pan").fill("-40");
+  await exportRegion.getByRole("button", { name: "Export mix" }).click();
+
+  await expect(
+    exportRegion.getByRole("link", { name: "Download friday-demo-mix.mp3" }),
+  ).toBeVisible();
+
+  await tracks.getByRole("button", { name: "Mute Bass" }).click();
+
+  await page.getByRole("button", { name: "Switch musician" }).click();
+
+  await expect(page).toHaveURL(/\/$/);
+  await expect
+    .poll(() => playingBass?.evaluate((audio: HTMLAudioElement) => audio.paused))
+    .toBe(true);
+
+  await page.getByRole("link", { name: "Continue as Maya" }).click();
+
+  await expect(page).toHaveURL(/\/studios$/);
+  await expect(page.getByText("0 studios")).toBeVisible();
+  await expect(page.getByText("No studios yet.")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Sam Session/ })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Switch musician" }).click();
+
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("link", { name: "Continue as Sam" }).click();
+
+  await expect(page.getByText("1 studio")).toBeVisible();
+  await page.getByRole("link", { name: /Sam Session/ }).click();
+
+  const reopened = page.getByRole("region", { name: "Tracks" });
+  const reopenedBass = reopened.getByRole("listitem", { name: "Bass track" });
+
+  await expect(reopenedBass).toBeVisible();
+  await expect(reopenedBass).toContainText("Sam");
+  await expect(reopened.getByTestId("transport-position")).toHaveText(
+    "0:00 / 0:08",
+  );
+  await expect(reopened.getByLabel("Bass volume")).toHaveValue("80");
+  await expect(reopened.getByLabel("Bass pan")).toHaveValue("0");
+  await expect(reopened.getByRole("button", { name: "Mute Bass" })).toBeVisible();
+
+  const reopenedExport = page.getByRole("region", { name: "Export mix" });
+
+  await expect(
+    reopenedExport.getByRole("link", { name: "Download friday-demo-mix.mp3" }),
+  ).toHaveCount(0);
+  await expect(
+    reopenedExport.getByRole("button", { name: "Export mix" }),
+  ).toBeEnabled();
+
+  await reopened.getByRole("button", { name: "Delete Bass track" }).click();
+
+  await expect(reopened.getByText("No tracks yet.")).toBeVisible();
+});
+
+test("switching musicians while an upload is pending keeps it with the original studio", async ({
+  page,
+}) => {
+  await enterAs(page, "Sam");
+  await createAndOpenStudio(page, "Pending Session");
+
+  const tracks = page.getByRole("region", { name: "Tracks" });
+
+  await tracks.getByLabel("Instrument").selectOption("bass");
+  await tracks.getByRole("button", { name: "Add track" }).click();
+
+  await expect(tracks.getByText("Adding Bass…")).toBeVisible();
+
+  await page.getByRole("button", { name: "Switch musician" }).click();
+
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("link", { name: "Continue as Maya" }).click();
+
+  await expect(page).toHaveURL(/\/studios$/);
+  await expect(page.getByText("0 studios")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Pending Session/ })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Switch musician" }).click();
+
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("link", { name: "Continue as Sam" }).click();
+
+  await expect(page.getByText("1 studio")).toBeVisible();
+  await page.getByRole("link", { name: /Pending Session/ }).click();
+
+  const reopened = page.getByRole("region", { name: "Tracks" });
+  const bassTrack = reopened.getByRole("listitem", { name: "Bass track" });
+
+  await expect(bassTrack).toBeVisible();
+  await expect(bassTrack).toContainText("Sam");
+  await expect(
+    bassTrack.getByRole("button", { name: "Delete Bass track" }),
+  ).toBeVisible();
+});
+
 async function addTrack(page: Page, instrument: "guitar" | "bass") {
   const tracks = page.getByRole("region", { name: "Tracks" });
   const label = getInstrumentLabel(instrument);
