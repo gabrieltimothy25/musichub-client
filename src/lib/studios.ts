@@ -5,10 +5,39 @@ export type Studio = {
   title: string;
   description?: string;
   ownerId: string;
+  memberIds: string[];
 };
 
 export function isStudioOwnedBy(studio: Studio, musicianId: string) {
   return studio.ownerId === musicianId;
+}
+
+export function isStudioMember(studio: Studio, musicianId: string) {
+  return studio.memberIds.includes(musicianId);
+}
+
+/**
+ * The owner and every musician who accepted an invitation can open a studio.
+ */
+export function canOpenStudio(studio: Studio, musicianId: string) {
+  return (
+    isStudioOwnedBy(studio, musicianId) || isStudioMember(studio, musicianId)
+  );
+}
+
+/**
+ * Records an accepted invitation. Membership is idempotent, and the owner is
+ * never listed among the members.
+ */
+export function addStudioMember(studio: Studio, musicianId: string): Studio {
+  if (
+    isStudioOwnedBy(studio, musicianId) ||
+    isStudioMember(studio, musicianId)
+  ) {
+    return studio;
+  }
+
+  return { ...studio, memberIds: [...studio.memberIds, musicianId] };
 }
 
 /**

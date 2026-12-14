@@ -26,13 +26,20 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           M
         </Link>
-        <nav aria-label="Main">
-          <Link
-            href="/studios"
-            className="rounded-lg px-2 py-1 text-xs font-medium text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100"
-          >
-            My Studios
-          </Link>
+        <nav aria-label="Main" className="flex flex-col items-center gap-3">
+          {[
+            { href: "/studios", label: "My Studios" },
+            { href: "/musicians", label: "Musician directory" },
+            { href: "/notifications", label: "Notifications" },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="rounded-lg px-2 py-1 text-center text-xs font-medium text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100"
+            >
+              {item.label}
+            </Link>
+          ))}
         </nav>
       </aside>
 

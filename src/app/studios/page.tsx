@@ -7,13 +7,17 @@ import { ChooseMusician } from "~/components/musician-choices";
 import { StudioCard } from "~/components/studio-card";
 import { primaryButtonClass, secondaryButtonClass } from "~/lib/button-styles";
 import { useStudioStore } from "~/lib/studio-store";
-import { isStudioOwnedBy } from "~/lib/studios";
+import { isStudioMember, isStudioOwnedBy, type Studio } from "~/lib/studios";
 
 export default function MyStudiosPage() {
   const { activeMusician, studios, createStudio } = useStudioStore();
-  const myStudios = activeMusician
+  const ownedStudios = activeMusician
     ? studios.filter((studio) => isStudioOwnedBy(studio, activeMusician.id))
     : [];
+  const joinedStudios = activeMusician
+    ? studios.filter((studio) => isStudioMember(studio, activeMusician.id))
+    : [];
+  const studioCount = ownedStudios.length + joinedStudios.length;
   const [isCreating, setIsCreating] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -59,8 +63,7 @@ export default function MyStudiosPage() {
           <div>
             <h1 className="text-3xl font-bold tracking-tight">My Studios</h1>
             <p className="text-sm text-neutral-400">
-              {myStudios.length}{" "}
-              {myStudios.length === 1 ? "studio" : "studios"}
+              {studioCount} {studioCount === 1 ? "studio" : "studios"}
             </p>
           </div>
           {isCreating ? null : (
@@ -138,7 +141,7 @@ export default function MyStudiosPage() {
           </form>
         ) : null}
 
-        {myStudios.length === 0 ? (
+        {studioCount === 0 ? (
           <div className="rounded-2xl border border-dashed border-neutral-800 p-10 text-center">
             <p className="font-medium">No studios yet.</p>
             <p className="mt-1 text-sm text-neutral-400">
@@ -146,15 +149,44 @@ export default function MyStudiosPage() {
             </p>
           </div>
         ) : (
-          <ul className="grid grid-cols-2 gap-5 md:grid-cols-3">
-            {myStudios.map((studio) => (
-              <li key={studio.id}>
-                <StudioCard studio={studio} />
-              </li>
-            ))}
-          </ul>
+          <div className="flex flex-col gap-8">
+            {ownedStudios.length > 0 ? (
+              <StudioList id="owned" title="Owned" studios={ownedStudios} />
+            ) : null}
+            {joinedStudios.length > 0 ? (
+              <StudioList id="joined" title="Joined" studios={joinedStudios} />
+            ) : null}
+          </div>
         )}
       </div>
     </AppShell>
+  );
+}
+
+function StudioList({
+  id,
+  title,
+  studios,
+}: {
+  id: string;
+  title: string;
+  studios: Studio[];
+}) {
+  return (
+    <section aria-labelledby={`${id}-heading`} className="space-y-3">
+      <h2
+        id={`${id}-heading`}
+        className="text-sm font-semibold tracking-wide text-neutral-500 uppercase"
+      >
+        {title}
+      </h2>
+      <ul className="grid grid-cols-2 gap-5 md:grid-cols-3">
+        {studios.map((studio) => (
+          <li key={studio.id}>
+            <StudioCard studio={studio} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

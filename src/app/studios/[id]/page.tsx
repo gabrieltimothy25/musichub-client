@@ -7,9 +7,9 @@ import { AppShell } from "~/components/app-shell";
 import { ChooseMusician } from "~/components/musician-choices";
 import { StudioTracks } from "~/components/studio-tracks";
 import { secondaryButtonClass } from "~/lib/button-styles";
-import { getMusician } from "~/lib/musicians";
+import { getMusician, type Musician } from "~/lib/musicians";
 import { useStudioStore } from "~/lib/studio-store";
-import { isStudioOwnedBy } from "~/lib/studios";
+import { canOpenStudio } from "~/lib/studios";
 
 export default function StudioPage() {
   const params = useParams<{ id: string }>();
@@ -29,8 +29,7 @@ export default function StudioPage() {
 
   const studio = studios.find(
     (candidate) =>
-      candidate.id === params.id &&
-      isStudioOwnedBy(candidate, activeMusician.id),
+      candidate.id === params.id && canOpenStudio(candidate, activeMusician.id),
   );
 
   if (!studio) {
@@ -42,8 +41,8 @@ export default function StudioPage() {
           </h1>
           <p className="text-sm text-neutral-400">
             This studio isn’t available to the active musician. It may not
-            exist, or it may belong to someone else. Studios reset when the
-            page reloads.
+            exist, or it may belong to someone else. Studios reset when the page
+            reloads.
           </p>
           <Link href="/studios" className={`w-fit ${secondaryButtonClass}`}>
             Back to My Studios
@@ -54,6 +53,9 @@ export default function StudioPage() {
   }
 
   const owner = getMusician(studio.ownerId);
+  const members = studio.memberIds
+    .map(getMusician)
+    .filter((member): member is Musician => member !== undefined);
 
   return (
     <AppShell>
@@ -73,14 +75,10 @@ export default function StudioPage() {
             Members
           </h2>
           <ul className="flex flex-wrap gap-3">
-            <li className="flex items-center gap-2 rounded-full border border-neutral-800 bg-neutral-900 px-4 py-2 text-sm">
-              <span className="font-medium">
-                {owner?.name ?? "Unknown musician"}
-              </span>
-              <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-xs text-neutral-300">
-                Owner
-              </span>
-            </li>
+            <MemberPill name={owner?.name ?? "Unknown musician"} role="Owner" />
+            {members.map((member) => (
+              <MemberPill key={member.id} name={member.name} role="Member" />
+            ))}
           </ul>
         </section>
 
@@ -95,5 +93,22 @@ export default function StudioPage() {
         </section>
       </div>
     </AppShell>
+  );
+}
+
+function MemberPill({
+  name,
+  role,
+}: {
+  name: string;
+  role: "Owner" | "Member";
+}) {
+  return (
+    <li className="flex items-center gap-2 rounded-full border border-neutral-800 bg-neutral-900 px-4 py-2 text-sm">
+      <span className="font-medium">{name}</span>
+      <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-xs text-neutral-300">
+        {role}
+      </span>
+    </li>
   );
 }
