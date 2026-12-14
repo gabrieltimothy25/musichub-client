@@ -17,9 +17,13 @@ type StudioStore = {
   tracks: Track[];
   chooseMusician: (musician: Musician) => void;
   clearActiveMusician: () => void;
-  createStudio: (input: NewStudio) => void;
+  createStudio: (input: NewStudio, ownerId: string) => void;
   addTrack: (track: Track) => void;
-  deleteTrack: (studioId: string, trackId: string) => void;
+  deleteTrack: (
+    studioId: string,
+    trackId: string,
+    contributorId: string,
+  ) => void;
 };
 
 const StudioStoreContext = createContext<StudioStore | null>(null);
@@ -37,17 +41,13 @@ export function StudioStoreProvider({ children }: { children: ReactNode }) {
     setActiveMusician(undefined);
   };
 
-  const createStudio = (input: NewStudio) => {
-    if (!activeMusician) {
-      return;
-    }
-
+  const createStudio = (input: NewStudio, ownerId: string) => {
     const description = input.description?.trim();
     const studio: Studio = {
       id: crypto.randomUUID(),
       title: input.title.trim(),
       description: description === "" ? undefined : description,
-      ownerId: activeMusician.id,
+      ownerId,
     };
 
     setStudios((current) => [studio, ...current]);
@@ -57,18 +57,18 @@ export function StudioStoreProvider({ children }: { children: ReactNode }) {
     setTracks((current) => [...current, track]);
   };
 
-  const deleteTrack = (studioId: string, trackId: string) => {
-    if (!activeMusician) {
-      return;
-    }
-
+  const deleteTrack = (
+    studioId: string,
+    trackId: string,
+    contributorId: string,
+  ) => {
     setTracks((current) =>
       current.filter(
         (track) =>
           !(
             track.studioId === studioId &&
             track.id === trackId &&
-            track.contributorId === activeMusician.id
+            track.contributorId === contributorId
           ),
       ),
     );

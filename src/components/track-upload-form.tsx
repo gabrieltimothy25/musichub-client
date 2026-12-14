@@ -3,7 +3,6 @@
 import { useRef, useState, type FormEvent } from "react";
 
 import { primaryButtonClass, secondaryButtonClass } from "~/lib/button-styles";
-import { useStudioStore } from "~/lib/studio-store";
 import { simulateTrackUpload } from "~/lib/track-upload";
 import {
   getInstrumentLabel,
@@ -24,12 +23,13 @@ type UploadFailure = {
 
 export function TrackUploadForm({
   studioId,
+  contributorId,
   onUploaded,
 }: {
   studioId: string;
+  contributorId: string;
   onUploaded: (track: Track) => void;
 }) {
-  const { activeMusician } = useStudioStore();
   const [instrument, setInstrument] = useState<Instrument>("guitar");
   const [simulateFailure, setSimulateFailure] = useState(false);
   const [pendingUpload, setPendingUpload] = useState<PendingUpload>();
@@ -38,12 +38,6 @@ export function TrackUploadForm({
 
   async function runUpload(request: PendingUpload) {
     if (uploadInFlight.current) {
-      return;
-    }
-
-    const contributorId = activeMusician?.id;
-
-    if (!contributorId) {
       return;
     }
 

@@ -24,3 +24,19 @@ export function MusicianChoices({ href = "/studios" }: { href?: string }) {
     </div>
   );
 }
+
+export function ChooseMusician({
+  message,
+  href,
+}: {
+  message: string;
+  href?: string;
+}) {
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+      <h1 className="text-3xl font-bold tracking-tight">Choose a musician</h1>
+      <p className="text-sm text-neutral-400">{message}</p>
+      <MusicianChoices href={href} />
+    </div>
+  );
+}

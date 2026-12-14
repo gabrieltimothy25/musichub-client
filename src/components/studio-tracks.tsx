@@ -14,8 +14,14 @@ import { formatTime } from "~/lib/preview-format";
 import { useStudioStore } from "~/lib/studio-store";
 import { useStudioTransport } from "~/lib/use-studio-transport";
 
-export function StudioTracks({ studioId }: { studioId: string }) {
-  const { activeMusician, tracks, addTrack, deleteTrack } = useStudioStore();
+export function StudioTracks({
+  studioId,
+  musicianId,
+}: {
+  studioId: string;
+  musicianId: string;
+}) {
+  const { tracks, addTrack, deleteTrack } = useStudioStore();
   const studioTracks = tracks.filter((track) => track.studioId === studioId);
   const transport = useStudioTransport(studioTracks);
   const [previewByTrack, setPreviewByTrack] = useState<
@@ -49,7 +55,7 @@ export function StudioTracks({ studioId }: { studioId: string }) {
       return next;
     });
 
-    deleteTrack(studioId, trackId);
+    deleteTrack(studioId, trackId, musicianId);
   }
 
   const hasAudibleTrack = studioTracks.some((track) => {
@@ -60,7 +66,11 @@ export function StudioTracks({ studioId }: { studioId: string }) {
 
   return (
     <div className="space-y-6">
-      <TrackUploadForm studioId={studioId} onUploaded={addTrack} />
+      <TrackUploadForm
+        studioId={studioId}
+        contributorId={musicianId}
+        onUploaded={addTrack}
+      />
 
       {studioTracks.length > 0 ? (
         <ul aria-label="Studio tracks" className="space-y-3">
@@ -71,7 +81,7 @@ export function StudioTracks({ studioId }: { studioId: string }) {
               settings={previewFor(track.id)}
               onSettingsChange={(patch) => updatePreview(track.id, patch)}
               onDelete={
-                track.contributorId === activeMusician?.id
+                track.contributorId === musicianId
                   ? () => deleteTrackFromStudio(track.id)
                   : undefined
               }

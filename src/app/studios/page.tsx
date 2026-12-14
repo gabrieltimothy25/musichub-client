@@ -3,20 +3,31 @@
 import { useState, type FormEvent } from "react";
 
 import { AppShell } from "~/components/app-shell";
-import { MusicianChoices } from "~/components/musician-choices";
+import { ChooseMusician } from "~/components/musician-choices";
 import { StudioCard } from "~/components/studio-card";
 import { primaryButtonClass, secondaryButtonClass } from "~/lib/button-styles";
 import { useStudioStore } from "~/lib/studio-store";
+import { isStudioOwnedBy } from "~/lib/studios";
 
 export default function MyStudiosPage() {
   const { activeMusician, studios, createStudio } = useStudioStore();
   const myStudios = activeMusician
-    ? studios.filter((studio) => studio.ownerId === activeMusician.id)
+    ? studios.filter((studio) => isStudioOwnedBy(studio, activeMusician.id))
     : [];
   const [isCreating, setIsCreating] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string>();
+
+  if (!activeMusician) {
+    return (
+      <AppShell>
+        <ChooseMusician message="Choose who is using MusicHub to see their studios." />
+      </AppShell>
+    );
+  }
+
+  const ownerId = activeMusician.id;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,7 +38,7 @@ export default function MyStudiosPage() {
       return;
     }
 
-    createStudio({ title: trimmedTitle, description });
+    createStudio({ title: trimmedTitle, description }, ownerId);
     setTitle("");
     setDescription("");
     setError(undefined);
@@ -39,22 +50,6 @@ export default function MyStudiosPage() {
     setDescription("");
     setError(undefined);
     setIsCreating(false);
-  }
-
-  if (!activeMusician) {
-    return (
-      <AppShell>
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
-          <h1 className="text-3xl font-bold tracking-tight">
-            Choose a musician
-          </h1>
-          <p className="text-sm text-neutral-400">
-            Choose who is using MusicHub to see their studios.
-          </p>
-          <MusicianChoices />
-        </div>
-      </AppShell>
-    );
   }
 
   return (

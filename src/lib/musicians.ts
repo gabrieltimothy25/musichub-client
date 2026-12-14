@@ -3,12 +3,12 @@ export type Musician = {
   name: string;
 };
 
-export const maya: Musician = {
+const maya: Musician = {
   id: "maya",
   name: "Maya",
 };
 
-export const sam: Musician = {
+const sam: Musician = {
   id: "sam",
   name: "Sam",
 };
