@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 
 import { AppShell } from "~/components/app-shell";
+import { MusicianChoices } from "~/components/musician-choices";
 import { StudioTracks } from "~/components/studio-tracks";
 import { secondaryButtonClass } from "~/lib/button-styles";
 import { getMusician } from "~/lib/musicians";
@@ -11,8 +12,29 @@ import { useStudioStore } from "~/lib/studio-store";
 
 export default function StudioPage() {
   const params = useParams<{ id: string }>();
-  const { studios } = useStudioStore();
-  const studio = studios.find((candidate) => candidate.id === params.id);
+  const pathname = usePathname();
+  const { activeMusician, studios } = useStudioStore();
+
+  if (!activeMusician) {
+    return (
+      <AppShell>
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+          <h1 className="text-3xl font-bold tracking-tight">
+            Choose a musician
+          </h1>
+          <p className="text-sm text-neutral-400">
+            Choose who is using MusicHub before opening this studio.
+          </p>
+          <MusicianChoices href={pathname} />
+        </div>
+      </AppShell>
+    );
+  }
+
+  const studio = studios.find(
+    (candidate) =>
+      candidate.id === params.id && candidate.ownerId === activeMusician.id,
+  );
 
   if (!studio) {
     return (

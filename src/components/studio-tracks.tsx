@@ -6,7 +6,6 @@ import { MixExport } from "~/components/mix-export";
 import { TrackRow } from "~/components/track-row";
 import { TrackUploadForm } from "~/components/track-upload-form";
 import { primaryButtonClass, secondaryButtonClass } from "~/lib/button-styles";
-import { maya } from "~/lib/musicians";
 import {
   defaultPreviewSettings,
   type PreviewSettings,
@@ -16,7 +15,7 @@ import { useStudioStore } from "~/lib/studio-store";
 import { useStudioTransport } from "~/lib/use-studio-transport";
 
 export function StudioTracks({ studioId }: { studioId: string }) {
-  const { tracks, addTrack, deleteTrack } = useStudioStore();
+  const { activeMusician, tracks, addTrack, deleteTrack } = useStudioStore();
   const studioTracks = tracks.filter((track) => track.studioId === studioId);
   const transport = useStudioTransport(studioTracks);
   const [previewByTrack, setPreviewByTrack] = useState<
@@ -72,7 +71,7 @@ export function StudioTracks({ studioId }: { studioId: string }) {
               settings={previewFor(track.id)}
               onSettingsChange={(patch) => updatePreview(track.id, patch)}
               onDelete={
-                track.contributorId === maya.id
+                track.contributorId === activeMusician?.id
                   ? () => deleteTrackFromStudio(track.id)
                   : undefined
               }

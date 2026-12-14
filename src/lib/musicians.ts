@@ -8,7 +8,12 @@ export const maya: Musician = {
   name: "Maya",
 };
 
-const musicians: Musician[] = [maya];
+export const sam: Musician = {
+  id: "sam",
+  name: "Sam",
+};
+
+export const musicians: Musician[] = [maya, sam];
 
 export function getMusician(id: string): Musician | undefined {
   return musicians.find((musician) => musician.id === id);
